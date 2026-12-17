@@ -1,0 +1,23 @@
+SAVAŞ DENEMESİ - TEST PAKETİ
+=============================
+Bu klasörün tamamı oyunun kendisidir. Bir web adresine koyunca telefonda uygulama gibi açılır.
+
+1) YAYINLAMA (hesap gerekmez, ama sahiplenmezsen kısa sürede silinir)
+   - Tarayıcıda https://app.netlify.com/drop adresini aç.
+   - "oyun-test" klasörünü sayfaya sürükle bırak.
+   - Sana ...netlify.app ile biten bir adres verir. Arkadaşlarına bu adresi gönder.
+   - ÖNEMLİ: Aynı sayfadan ücretsiz hesap açıp siteyi sahiplen ("claim"). Yoksa site 1-24 saat içinde silinir.
+
+2) TELEFONA KURMA (ana ekrana ekleme)
+   - Android (Chrome): sağ üst ⋮ menüsü > "Uygulamayı yükle" veya "Ana ekrana ekle".
+   - iPhone (Safari): Paylaş düğmesi > "Ana Ekrana Ekle".
+
+3) GÜNCELLEME
+   - Yeni sürümü Claude klasöre yazınca, Netlify'daki sitenin "Deploys" sayfasına klasörü yine sürükle bırak. Adres değişmez.
+   - Oyuncular uygulamayı bir kez kapatıp açınca yeni sürümü alır.
+
+4) BİLMEN GEREKENLER
+   - İlerleme (kayıt) telefonun tarayıcısında saklanır ve adrese bağlıdır. Adres değişirse ilerleme sıfırlanır.
+   - iPhone'da ana ekrandaki uygulamanın kaydı Safari sekmesinin kaydından ayrıdır. Hangisiyle oynayacaksan hep onunla oyna.
+   - Bu sürümde test hediyeleri ve "Boss'a geç (test)" düğmesi açıktır. Reklamlar sahtedir (3 saniyelik deneme ekranı).
+   - Klasörün içindeki dosyaların adını ya da yerini değiştirme.
