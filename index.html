@@ -1159,7 +1159,13 @@ function drawFoe(f){
  if(!boss_&&!(f.pile>0)&&f.type!=='manken'){const by=snap(gy-H_-8),bw=f.elite?25:18;g.fillStyle=f.elite?'#ffc83c':'#000b';g.fillRect(f.x-bw-1,by-1,bw*2+2,6);if(f.elite){g.fillStyle='#000';g.fillRect(f.x-bw,by,bw*2,4)}g.fillStyle='#d2493f';g.fillRect(f.x-bw,by,bw*2*Math.max(0,f.hp/f.max),4);
   const label=(txt,col,y)=>{g.textAlign='center';g.font='bold 11px system-ui';g.lineWidth=3;g.strokeStyle='#000c';g.strokeText(txt,f.x,y);g.fillStyle=col;g.fillText(txt,f.x,y)};
   if(f.elite){label('ELİT','#ffd860',by-4);for(let i=0;i<4;i++){const v=(t*.9+i/4+f.walkT*.1)%1;g.globalAlpha=Math.sin(v*Math.PI);pixDot(f.x+Math.sin(i*2.6+f.y*.01)*f.r*1.4,gy-4-v*H_*.9,i%2?'#fff4b0':'#ffc83c',pxK(),2);g.globalAlpha=1}}
-  if(f.shell>0){const sy=by-(f.elite?24:13);poly([[f.x-8,sy-7],[f.x+8,sy-7],[f.x+8,sy],[f.x,sy+8],[f.x-8,sy]],'#101808');poly([[f.x-6,sy-5],[f.x+6,sy-5],[f.x+6,sy-1],[f.x,sy+5],[f.x-6,sy-1]],'#a8c858');g.strokeStyle='#c8f060';g.lineWidth=2;g.beginPath();g.ellipse(f.x,gy-H_*.4,f.r*1.7,H_*.55,0,0,TAU);g.stroke()}
+  if(f.shell>0){const al=Math.max(0,Math.min(1,(3-f.shell)*5,f.shell*5)),rcx=f.x,rcy=gy-H_*.42,rx=f.r*1.75,ry=H_*.5,ph=t*.7,N=12;
+   g.save();g.globalAlpha=al;g.lineJoin='round';
+   g.strokeStyle='#14101c';g.lineWidth=5;g.beginPath();g.ellipse(rcx,rcy,rx,ry,0,0,TAU);g.stroke();
+   g.strokeStyle='#3c8a32';g.lineWidth=2.5;g.beginPath();g.ellipse(rcx,rcy,rx,ry,0,0,TAU);g.stroke();
+   for(let k=0;k<N;k++){const an=k/N*TAU+ph,px=rcx+Math.cos(an)*rx,py=rcy+Math.sin(an)*ry,nx=Math.cos(an)*ry,ny=Math.sin(an)*rx,nl=Math.hypot(nx,ny)||1,ux=nx/nl,uy=ny/nl,L=6;
+    g.beginPath();g.moveTo(px-uy*2.4,py+ux*2.4);g.lineTo(px+ux*L,py+uy*L);g.lineTo(px+uy*2.4,py-ux*2.4);g.closePath();g.fillStyle='#d4a848';g.strokeStyle='#14101c';g.lineWidth=1.5;g.stroke();g.fill()}
+   g.restore()}
   if(f.crouch>0){g.font='bold 24px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText('!',f.x,by-(f.elite?18:7));g.fillStyle='#ffd020';g.fillText('!',f.x,by-(f.elite?18:7))}}
  if(f.type==='hortlak'&&f.inhale>0)drawInhale(f);
  if(f.kind==='sovalye')drawKnightMarks(f);
@@ -9740,6 +9746,12 @@ let DEM_COIN='';const demCoin=()=>'<img class="dcoin" alt="" src="'+(DEM_COIN||(
 #notes .dinfo .dt small{opacity:.8}
 #notes .dinfo .dt .ozel{color:#7de8d8}
 #notes .dinfo .wide{margin-top:8px}
+#notes .dinfo .drow button.dsell{flex:none;width:76px;height:76px;min-height:0;margin:0;padding:4px;border-image:none;border:3px solid #14320e;border-radius:0;background:linear-gradient(#78c852,#3f8a2c);box-shadow:0 3px 0 #0c1e08,inset 0 2px 0 #b6f090;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-shadow:0 2px 0 #1a4a10}
+#notes .dinfo .drow button.dsell strong{font:800 18px/1 system-ui;letter-spacing:1px}
+#notes .dinfo .drow button.dsell span{font:700 12px/1 system-ui;display:flex;align-items:center;gap:3px;color:#fff3b0;text-shadow:0 1px 0 #1a4a10}
+#notes .dinfo .drow button.dsell.arm{background:linear-gradient(#f0a030,#c0601c);border-color:#4a2208;box-shadow:0 3px 0 #2a1204,inset 0 2px 0 #ffd890;text-shadow:0 2px 0 #5a2a08}
+#notes .dinfo .drow button.dsell.arm strong{font-size:12px;line-height:1.15}
+#notes .dinfo .drow button.dsell:active{transform:translateY(2px);box-shadow:0 1px 0 #0c1e08}
 #notes .dpop{position:absolute;left:50%;top:-4px;margin-left:46px;font-size:18px;font-weight:700;color:#7dff9a;text-shadow:1px 1px 0 #000;animation:dpop 1.1s ease-out forwards;pointer-events:none}
 #notes .dpop.neg{color:#ff9a7d}
 @keyframes dpop{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
@@ -9794,9 +9806,8 @@ function demInfo(){
  if(!demSel||!demPick(demSel))return'<small style="opacity:.8">Bir eşyaya dokun.</small>';
  const id=demSel,r=demPick(id),it=ITEMS[id],n=tierNo(id),k=demSellable().filter(q=>q.id===id).length,last=demCopies(id).length===1;
  const lines=[...(it.desc||[]),...statText(it,r.q)].slice(0,4),note=last?'Son kopyan':r.x?'Ekstra özellikli kopya':k>1?k+' kopyan var':'';
- const lab=demArm==='one'?'Tekrar dokun · +'+demFmt(demPrice(id)):'Sat · +'+demFmt(demPrice(id));
- return'<div class="drow"><button class="cell t'+n+'" disabled><img alt="" src="'+icon(id)+'"></button><div class="dt"><b style="color:'+TIER_COL[n]+'">'+it.name+'</b> <small>'+TIERS[n]+(note?' · '+note:'')+'</small><br>'+lines.join('<br>')+(r.x?'<br><span class="ozel">'+extraText(r)+'</span>':'')+'</div></div>'
-  +'<button class="wide" data-d="sell">'+lab+'</button>'}
+  return'<div class="drow"><button class="cell t'+n+'" disabled><img alt="" src="'+icon(id)+'"></button><div class="dt"><b style="color:'+TIER_COL[n]+'">'+it.name+'</b> <small>'+TIERS[n]+(note?' · '+note:'')+'</small><br>'+lines.join('<br>')+(r.x?'<br><span class="ozel">'+extraText(r)+'</span>':'')+'</div>'
+  +'<button class="dsell'+(demArm==='one'?' arm':'')+'" data-d="sell" aria-label="Sat"><strong>'+(demArm==='one'?'EMİN<br>MİSİN?':'SAT')+'</strong><span>'+demCoin()+' '+demFmt(demPrice(id))+'</span></button></div>'}
 function demAlHTML(){
  const m=new Date(),left=Math.max(1,Math.ceil(((new Date(m.getFullYear(),m.getMonth(),m.getDate()+1))-m)/60000)),hh=Math.floor(left/60),mm=left%60;
  let h='<p>Her gün yeni üç eşya çıkarırım.</p>';
@@ -10660,19 +10671,28 @@ function eraseProgress(){col={};const f=JSON.parse(START);level=1;xp=0;devPts=0;
 // ---------- şehir ve bölgeler ----------
 function enterCity(){if(scene==='battle')sfx('u_warp');closePanels();$('result').classList.remove('open');scene='city';run=null;paused=false;cityReset();hero=freshHero(W*.4,H*.66);foes=[];fx=[];parts=[];loots=[];focus=null;stopT=0;cd={};shield=null;deadT=0;shake=0;bannerT=0;$('app').classList.add('city');writeSave()}
 function startRun(id){sfx('u_warp');clearTimeout(leaveTimer);leaveTimer=0;$('homeBtn').textContent='Şehir';closePanels();$('result').classList.remove('open');$('app').classList.remove('city');scene='battle';
- run={id,weekly:id==='weekly'?weeklyId():null,peek:weekPeek,found:[],revived:false,kills:0,xp:0,done:false,endT:0,from:level};reset();paused=false;resize();hero.x=W/2;hero.y=H*.65;fx.push({k:'warp',t:0,d:.8});z4RunStart();
+ run={id,weekly:id==='weekly'?weeklyId():null,peek:weekPeek,found:[],revived:false,kills:0,xp:0,done:false,endT:0,from:level,snap:{worn:{...worn},level,xp,col:{...col},lvl:{...lvl},load:[...load]}};reset();paused=false;resize();hero.x=W/2;hero.y=H*.65;fx.push({k:'warp',t:0,d:.8});z4RunStart();
  say(run.weekly?'Haftalık boss yaklaşıyor...':REGIONS[id].name,1.6);subT=0;run.pts=totalPts();ptsSeen=run.pts}
 function finishBoss(){run.done=true;run.endT=2.2;if(!run.weekly)clears[run.id]++;else if(!run.peek){const k=weekNo();weekClears[k]=(weekClears[k]||0)+1}writeSave()}
 function setPix(el,s){if(el._pix!==s){el._pix=s;el.innerHTML=pixUI(s).split(' · ').map(t=>'<span>'+t+'</span>').join('')}}
-function showResult(won){paused=true;closePanels();writeSave();const el=$('result'),R=run.weekly?null:REGIONS[run.id],line=(a,b)=>'<div class="line"><span>'+a+'</span><b>'+b+'</b></div>';
+function loseRun(){if(!run||run.lost)return;run.lost=true;const sn=run.snap;if(!sn)return;
+ const lostSl=[];
+ for(const u of run.found){if(!inv[u])continue;for(const sl of Object.keys(worn))if(worn[sl]===u){lostSl.push(sl);equip[sl]=null;delete worn[sl]}
+  for(const st of sets)if(st&&st.worn)for(const sl of Object.keys(st.worn))if(st.worn[sl]===u)delete st.worn[sl];delete inv[u]}
+ for(const sl of lostSl){const u0=sn.worn&&sn.worn[sl];if(u0&&inv[u0]){equip[sl]=inv[u0].id;worn[sl]=u0}}
+ if(!equip.weapon){const w=Object.values(inv).find(r=>ITEMS[r.id].slot==='weapon');if(w){equip.weapon=w.id;worn.weapon=w.u}}
+ run.lostXp=run.xp;run.lostN=run.found.length;col=sn.col;level=sn.level;xp=sn.xp;
+ if(!treeValid()){for(const k in lvl)lvl[k]=sn.lvl[k]||0;for(let i=0;i<load.length;i++)load[i]=sn.load[i]||null}
+ applyStats()}
+function showResult(won){paused=true;closePanels();if(!won)loseRun();writeSave();const el=$('result'),R=run.weekly?null:REGIONS[run.id],line=(a,b)=>'<div class="line"><span>'+a+'</span><b>'+b+'</b></div>';
  el.className=won?'open':'open lost';
  el.innerHTML='<div class="card"><h2 class="plaque">'+(won?(run.weekly?'Boss devrildi!':'Bölge tamamlandı!'):'Yenildin')+'</h2><p>'+(run.weekly?BOSSES[run.weekly].name:R.name)+'</p>'
-  +'<div class="stats">'+line('Kesilen',run.kills)+line('Kazanılan EXP',Math.round(run.xp))+line('Seviye',level>run.from?run.from+' → '+level:level)+'</div>'
-  +'<div id="rItems"></div>'
-  +(totalPts()>run.pts?'<p class="newpt">✦ '+(totalPts()-run.pts)+' yetenek puanı kazandın!</p>':'')
-  +(newSkills(run.from)?'<p class="newpt">'+uiImg('kilit')+' Yetenek ağacında yeni bir şey açıldı.</p>':'')
+  +(won?'<div class="stats">'+line('Kesilen',run.kills)+line('Kazanılan EXP',Math.round(run.xp))+line('Seviye',level>run.from?run.from+' → '+level:level)+'</div>'
+  +'<div id="rItems"></div>':'<div class="stats">'+line('Kesilen',run.kills)+line('Kaybolan EXP',Math.round(run.lostXp||0))+(run.lostN?line('Kaybolan eşya',run.lostN):'')+'</div>')
+  +(won&&totalPts()>run.pts?'<p class="newpt">✦ '+(totalPts()-run.pts)+' yetenek puanı kazandın!</p>':'')
+  +(won&&newSkills(run.from)?'<p class="newpt">'+uiImg('kilit')+' Yetenek ağacında yeni bir şey açıldı.</p>':'')
   +(points()>0?'<p>✦ Harcanmamış '+points()+' yetenek puanın var.</p>':'')
-  +(!won?'<p>Kazandığın EXP sende kalır.'+(R&&level<R.rec?' Bu bölge için önerilen seviye '+R.rec+'.':'')+'</p>':'')
+  +(!won?'<p>Yenilince bu girişte kazandığın EXP ve eşyalar kaybolur.'+(R&&level<R.rec?' Bu bölge için önerilen seviye '+R.rec+'.':'')+'</p>':'')
   +'<div class="row"><button data-r="again">'+(won?'Tekrar oyna':'Tekrar dene')+'</button><button data-r="city">'+uiImg('sehir')+' Şehre dön</button></div></div>';renderResultItems()}
 $('result').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;if(b.dataset.r==='wear'){wearItem(+b.dataset.u);renderResultItems();return}b.dataset.r==='again'?startRun(run.id):enterCity()});
 function renderMap(){const id=weeklyId(),b=BOSSES[id],done=weekPeek?0:weekClears[weekNo()]||0;
