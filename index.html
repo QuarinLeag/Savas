@@ -11402,7 +11402,8 @@ async function plStart(){if(!pl.email)return plAuth('in');const s=plScreen('Yolc
  try{await plJwt();if(!plLive(s.t))return;if(!pl.prof||pl.prof.user_id!==pl.uid)await plLoadMine();if(!plLive(s.t))return;if(!pl.prof)return plName();plSync(false);plBoard()}catch(e){plFail(s,e,plStart)}}
 // ---- giriş / kayıt ----
 function plAuth(mode,msg){const s=plScreen(mode==='up'?'Hesap Oluştur':'Giriş Yap');const up=mode==='up';
- const em=plH('input',{type:'email',autocomplete:'email',placeholder:'ornek@posta.com',maxlength:'120',value:pl.email||''}),pw=plH('input',{type:'password',autocomplete:up?'new-password':'current-password',placeholder:up?'En az 8 karakter':'Şifre',maxlength:'100'});
+ const em=plH('input',{type:'email',autocomplete:'email',autocapitalize:'none',autocorrect:'off',spellcheck:'false',placeholder:'ornek@posta.com',maxlength:'120',value:pl.email||''}),pw=plH('input',{type:'password',autocomplete:up?'new-password':'current-password',autocapitalize:'none',autocorrect:'off',spellcheck:'false',placeholder:up?'En az 8 karakter':'Şifre',maxlength:'100'});
+ const shw=plH('input',{type:'checkbox'});shw.addEventListener('change',()=>{pw.type=shw.checked?'text':'password'});
  const chk=plH('input',{type:'checkbox'}),err=plH('div'),go=plH('button',{cls:'plBtn',txt:up?'Hesap oluştur':'Giriş yap'});
  const done=async()=>{err.textContent='';err.className='';const e1=em.value.trim().toLowerCase(),p1=pw.value;
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e1)){err.className='plErr';err.textContent='E-posta adresi geçersiz';return}
@@ -11414,7 +11415,7 @@ function plAuth(mode,msg){const s=plScreen(mode==='up'?'Hesap Oluştur':'Giriş 
  go.onclick=done;pw.addEventListener('keydown',e=>{if(e.key==='Enter')done()});
  plAdd(s.b,plH('div',{cls:'plTabs'},plH('button',{cls:up?'':'on',txt:'Giriş yap',on:{click:()=>plAuth('in')}}),plH('button',{cls:up?'on':'',txt:'Hesap oluştur',on:{click:()=>plAuth('up')}})),
   plH('p',{txt:up?'Hesap açarsan Han\'daki ilan tahtasında başka yolcuları görür, onlar da seni görür. Arkadaş kodunla arkadaşlarını bulursun. Hesap olmadan oyun eskisi gibi oynanır.':'Hesabınla ilan tahtasını ve arkadaşlarını görürsün. Hesap olmadan da oynayabilirsin.'}),
-  msg?plH('div',{cls:'plErr',txt:msg}):null,plH('label',{txt:'E-posta'}),em,plH('label',{txt:'Şifre'}),pw,
+  msg?plH('div',{cls:'plErr',txt:msg}):null,plH('label',{txt:'E-posta'}),em,plH('label',{txt:'Şifre'}),pw,plH('label',{cls:'plChk'},shw,plH('span',{txt:'Şifreyi göster'})),
   up?plH('label',{cls:'plChk'},chk,plH('span',{txt:'Anladım: adım, seviyem, kuşandığım eşyalar ve istatistiklerim başka oyunculara gösterilir. E-posta adresim başkalarına gösterilmez.'})):null,
   err,go);}
 // ---- ad seçimi (ilk profil) ----
