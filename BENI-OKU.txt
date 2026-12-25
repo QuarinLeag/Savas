@@ -1,4 +1,4 @@
-SAVAŞ DENEMESİ - TEST PAKETİ
+LOOTFARER - TEST PAKETİ
 =============================
 Bu klasörün tamamı oyunun kendisidir. Bir web adresine koyunca telefonda uygulama gibi açılır.
 
