@@ -11330,7 +11330,7 @@ function hanInit(){
 #hanJrBox h3{color:#ffd868;margin:0 0 8px}.jq{background:#2c1a0e;border:2px solid #7a4a20;padding:7px 9px;margin-bottom:7px;display:flex;flex-direction:column;gap:3px;font-size:13px}.jq.ok{border-color:#7af07a}.jq b{color:#ffd868}.jq i{font-size:11px;opacity:.8}
 #hanJrBox button{margin-top:6px;font:700 13px system-ui;color:#ffedc4;background:#5c3418;border:2px solid #b4621e;border-radius:4px;padding:6px 12px}`;document.head.appendChild(css);
  const p=document.createElement('div');p.className='panel';p.id='han';
- p.innerHTML='<div class="hbar"><span>Han</span><button id="hanPlBtn">İlanlar</button><button id="hanJrBtn">Görevler<b id="hanJrN"></b></button><button id="hanX">Şehre dön</button></div><div id="hanWrap"><canvas id="hanCv"></canvas><div id="hanBubs"></div>'+
+ p.innerHTML='<div class="hbar"><span>Han</span><button id="hanPlBtn">İlanlar<b id="hanPlN"></b></button><button id="hanJrBtn">Görevler<b id="hanJrN"></b></button><button id="hanX">Şehre dön</button></div><div id="hanWrap"><canvas id="hanCv"></canvas><div id="hanBubs"></div>'+
   '<div id="hanDlg"><img id="hanPor" alt=""><div class="bx"><b id="hanNm"></b><div id="hanTx"></div><div id="hanCh"></div></div></div>'+
   '<div id="hanJrBox"><h3>Görevlerin</h3><div id="hanJr"></div><button id="hanJrX">Kapat</button></div></div>';
  $('notes').parentNode.appendChild(p);PANELS.push('han');hanCv=$('hanCv');
@@ -11380,7 +11380,7 @@ const PL_AUTHMSG={USER_ALREADY_EXISTS:'Bu e-posta ile zaten bir hesap var',USER_
  PASSWORD_TOO_SHORT:'Şifre en az 8 karakter olmalı',PASSWORD_TOO_LONG:'Şifre çok uzun',INVALID_EMAIL:'E-posta adresi geçersiz',EMAIL_NOT_VERIFIED:'E-posta adresi doğrulanmamış',USER_NOT_FOUND:'E-posta ya da şifre yanlış',INVALID_OTP:'Kod yanlış. E-postadaki son kodu yazdığından emin ol',OTP_EXPIRED:'Kodun süresi dolmuş, yeni kod iste',TOO_MANY_ATTEMPTS:'Çok fazla yanlış deneme oldu, yeni kod iste'};
 async function plAuthPost(path,body){const r=await plReq(PL_AUTH+path,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
  let j=null;try{j=await r.json()}catch(_){}
- if(!r.ok){const k=j&&typeof j.code==='string'?j.code:'';if(r.status===429&&!PL_AUTHMSG[k])throw plE('Çok sık denedin, bir dakika bekleyip tekrar dene','cok');if(r.status===404&&!PL_AUTHMSG[k])throw plE('Sunucuda bu işlem bulunamadı (404)','yok');throw plE(PL_AUTHMSG[k]||(j&&j.message&&!/^[A-Z_]+$/.test(String(j.message))?String(j.message).slice(0,120):'Giriş hatası ('+r.status+')'),'auth')}
+ if(!r.ok){const k=j&&typeof j.code==='string'?j.code:'';if(r.status===429&&!PL_AUTHMSG[k])throw plE('Çok sık denedin, bir dakika bekleyip tekrar dene','cok');if(r.status===404&&!PL_AUTHMSG[k])throw plE('Sunucuda bu işlem bulunamadı (404)','yok');throw plE(PL_AUTHMSG[k]||(j&&j.message&&!/^[A-Z_]+$/.test(String(j.message))?String(j.message).slice(0,120):'Giriş hatası ('+r.status+')'),k==='EMAIL_NOT_VERIFIED'?'dogrula':'auth')}
  const t=r.headers.get('set-auth-token');if(t)pl.stok=t;return j||{}}
 function plJwtExp(j){try{const p=JSON.parse(atob(j.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return(p.exp||0)*1000}catch(e){return 0}}
 async function plJwt(force){if(!force&&pl.jwt&&pl.jexp>Date.now()+60000)return pl.jwt;
@@ -11403,7 +11403,11 @@ async function plData(path,o){o=o||{};let jwt=await plJwt(),tries=0;
   if(!r.ok)throw plDbErr(j,r.status);return j}}
 // ---- oturum ----
 async function plSignIn(email,pass){const j=await plAuthPost('/sign-in/email',{email,password:pass});pl.email=email;pl.jwt='';if(j.user&&j.user.id)pl.uid=String(j.user.id);plSaveLocal();await plJwt(true)}
-async function plSignUp(email,pass){await plAuthPost('/sign-up/email',{email,password:pass,name:email.split('@')[0].slice(0,30)||'oyuncu'});pl.email=email;pl.jwt='';plSaveLocal();await plJwt(true)}
+async function plSignUp(email,pass){const j=await plAuthPost('/sign-up/email',{email,password:pass,name:email.split('@')[0].slice(0,30)||'oyuncu'});
+ // sunucu doğrulama istiyorsa henüz oturum yoktur: kod ekranına geç
+ const onay=()=>{pl.email=pl.uid=pl.jwt='';plSaveLocal();plOnay={at:Date.now(),email};return plE('E-postana gelen kodu yaz','dogrula')};
+ pl.email=email;pl.jwt='';plSaveLocal();try{await plJwt(true)}catch(e){if(e.code==='login'&&!j.token)throw onay();throw e}
+ if(!j.token&&pl.email.toLowerCase()!==email)throw onay()}
 async function plSignOut(){try{await plAuthPost('/sign-out',{})}catch(e){}pl.email=pl.uid=pl.stok=pl.jwt='';pl.prof=null;pl.code='';pl.sig='';plSaveLocal()}
 // ---- profil ----
 function plLook(){const e={};for(const s of PL_SLOTS)if(equip[s]&&ITEMS[equip[s]])e[s]=equip[s];const c={};for(const k in clears)if(clears[k]>0)c[k]=Math.min(9999,clears[k]);return{e,c}}
@@ -11455,23 +11459,43 @@ function plSound(){try{playSound('m_tik',1)}catch(_){}}
 async function plStart(){if(!pl.email)return plAuth('in');const s=plScreen('Yolcu İlanları');plLoading(s.b);
  try{await plJwt();if(!plLive(s.t))return;if(!pl.prof||pl.prof.user_id!==pl.uid)await plLoadMine();if(!plLive(s.t))return;if(!pl.prof)return plName();plSync(false);plBoard()}catch(e){plFail(s,e,plStart)}}
 // ---- giriş / kayıt ----
+// gizlilik politikası ayrı sayfada (mağaza da bu adresi ister)
+const PL_GIZ='https://quarinleag.github.io/Savas/gizlilik.html';
+function plGizli(on){return plH('p',{cls:'sm',style:'margin-top:12px'},plH('span',{txt:on}),plH('a',{href:PL_GIZ,target:'_blank',rel:'noopener',txt:'Gizlilik Politikası',style:'color:#7a2f08;font-weight:700;text-decoration:underline;display:inline-block;padding:4px 0'}))}
 function plAuth(mode,msg){const s=plScreen(mode==='up'?'Hesap Oluştur':'Giriş Yap');const up=mode==='up';
  const em=plH('input',{type:'email',autocomplete:'email',autocapitalize:'none',autocorrect:'off',spellcheck:'false',placeholder:'ornek@posta.com',maxlength:'120',value:pl.email||''}),pw=plH('input',{type:'password',autocomplete:up?'new-password':'current-password',autocapitalize:'none',autocorrect:'off',spellcheck:'false',placeholder:up?'En az 8 karakter':'Şifre',maxlength:'100'});
  const shw=plH('input',{type:'checkbox'});shw.addEventListener('change',()=>{pw.type=shw.checked?'text':'password'});
- const chk=plH('input',{type:'checkbox'}),err=plH('div'),go=plH('button',{cls:'plBtn',txt:up?'Hesap oluştur':'Giriş yap'});
+ const chk=plH('input',{type:'checkbox'}),yas=plH('input',{type:'checkbox',id:'plYas'}),err=plH('div'),go=plH('button',{cls:'plBtn',txt:up?'Hesap oluştur':'Giriş yap'});
  const done=async()=>{err.textContent='';err.className='';const e1=em.value.trim().toLowerCase(),p1=pw.value;
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e1)){err.className='plErr';err.textContent='E-posta adresi geçersiz';return}
   if(up&&p1.length<8){err.className='plErr';err.textContent='Şifre en az 8 karakter olmalı';return}
   if(!up&&!p1){err.className='plErr';err.textContent='Şifreyi yazın';return}
+  if(up&&!yas.checked){err.className='plErr';err.textContent='Hesap açmak için 16 yaşında veya daha büyük olmalısın. Hesap açmadan oynayabilirsin.';return}
   if(up&&!chk.checked){err.className='plErr';err.textContent='Devam etmek için kutuyu işaretleyin';return}
   go.disabled=true;go.textContent='Bekleyin…';
-  try{if(up)await plSignUp(e1,p1);else await plSignIn(e1,p1);pl.prof=null;if(plLive(s.t))plStart()}catch(e){if(!plLive(s.t))return;go.disabled=false;go.textContent=up?'Hesap oluştur':'Giriş yap';err.className='plErr';err.textContent=e.message||'Hata'}};
+  try{if(up)await plSignUp(e1,p1);else await plSignIn(e1,p1);pl.prof=null;if(plLive(s.t))plStart()}catch(e){if(!plLive(s.t))return;if(e.code==='dogrula')return plDogrula(e1,p1,up);go.disabled=false;go.textContent=up?'Hesap oluştur':'Giriş yap';err.className='plErr';err.textContent=e.message||'Hata'}};
  go.onclick=done;pw.addEventListener('keydown',e=>{if(e.key==='Enter')done()});
  plAdd(s.b,plH('div',{cls:'plTabs'},plH('button',{cls:up?'':'on',txt:'Giriş yap',on:{click:()=>plAuth('in')}}),plH('button',{cls:up?'on':'',txt:'Hesap oluştur',on:{click:()=>plAuth('up')}})),
   plH('p',{txt:up?'Hesap açarsan Han\'daki ilan tahtasında başka yolcuları görür, onlar da seni görür. İlerlemen hesabına da kaydedilir: telefon değiştirsen bile kaldığın yerden devam edersin. Arkadaş kodunla arkadaşlarını bulursun. Hesap olmadan oyun eskisi gibi oynanır.':'Giriş yapınca hesabındaki ilerlemeyle devam edebilir, ilan tahtasını ve arkadaşlarını görebilirsin. Hesap olmadan da oynayabilirsin.'}),
   msg?plH('div',{cls:'plErr',txt:msg}):null,plH('label',{txt:'E-posta'}),em,plH('label',{txt:'Şifre'}),pw,plH('label',{cls:'plChk'},shw,plH('span',{txt:'Şifreyi göster'})),
+  up?plH('label',{cls:'plChk'},yas,plH('span',{txt:'16 yaşında veya daha büyüğüm.'})):null,
   up?plH('label',{cls:'plChk'},chk,plH('span',{txt:'Anladım: adım, seviyem, kuşandığım eşyalar ve istatistiklerim başka oyunculara gösterilir. E-posta adresim başkalarına gösterilmez.'})):null,
-  err,go,up?null:plH('div',{style:'margin-top:14px'},plH('button',{cls:'plBtn alt',txt:'Şifremi unuttum',on:{click:()=>plForgot(em.value.trim().toLowerCase())}})));}
+  up?plGizli('Verilerini nasıl kullandığımızı burada anlatıyoruz: '):null,err,go,up?null:plH('div',{style:'margin-top:14px'},plH('button',{cls:'plBtn alt',txt:'Şifremi unuttum',on:{click:()=>plForgot(em.value.trim().toLowerCase())}})),up?null:plGizli(''));plGoruldu()}
+// ---- e-posta doğrulama: hesap açınca e-postaya 6 haneli kod gelir ----
+let plOnay={at:0,email:''};
+async function plOnayKod(email){const kalan=Math.ceil((plOnay.at+60000-Date.now())/1000);if(kalan>0&&plOnay.email===email)throw plE('Yeni kod için '+kalan+' saniye bekle','cok');
+ await plAuthPost('/email-otp/send-verification-otp',{email,type:'email-verification'});plOnay={at:Date.now(),email}}
+function plDogrula(email,pass,yeni){const s=plScreen('E-postanı Doğrula',()=>plAuth(yeni?'up':'in')),msg=plH('div',{'aria-live':'polite'}),yaz=(c,t)=>{msg.className=c;msg.textContent=t};let tamam=false;
+ const kod=plH('input',{type:'text',inputmode:'numeric',autocomplete:'one-time-code',maxlength:'12',placeholder:'6 haneli kod','aria-label':'E-postadaki kod'}),go=plH('button',{cls:'plBtn',txt:'Doğrula'}),again=plH('button',{cls:'plBtn alt',txt:'Yeni kod gönder'});
+ const kilit=v=>{go.disabled=again.disabled=v;go.textContent=v?'Bekleyin…':'Doğrula'};
+ const done=async()=>{if(go.disabled)return;yaz('','');const otp=kod.value.replace(/\D/g,'');if(!tamam&&otp.length!==6)return yaz('plErr','Kod 6 haneli olmalı');kilit(true);
+  try{if(!tamam){await plAuthPost('/email-otp/verify-email',{email,otp});tamam=true}await plSignIn(email,pass);pl.prof=null;if(plLive(s.t))plStart()}
+  catch(e){if(!plLive(s.t))return;kilit(false);if(tamam&&e.code==='auth')return plAuth('in','E-postan doğrulandı. Şimdi giriş yap.');yaz('plErr',(tamam?'E-postan doğrulandı ama giriş yapılamadı: ':'')+e.message)}};
+ go.onclick=done;kod.addEventListener('keydown',e=>{if(e.key==='Enter')done()});
+ again.onclick=async()=>{again.disabled=true;try{await plOnayKod(email);if(plLive(s.t))yaz('plOk','Yeni kod gönderildi. Son gelen kodu yaz.')}catch(e){if(plLive(s.t))yaz('plErr',e.message)}again.disabled=false};
+ plAdd(s.b,plH('p',{txt:'Şu adrese 6 haneli bir kod gönderdik: '+email}),plH('p',{cls:'sm',txt:'Kod 5 dakika geçerlidir. Gelmediyse istenmeyen (spam) klasörüne de bak.'+(yeni?' Bu adresle daha önce hesap açtıysan kod gelmeyebilir; o zaman giriş yap.':'')}),plH('label',{txt:'E-postadaki kod'}),kod,msg,go,again,
+  yeni?plH('button',{cls:'plBtn alt',txt:'Zaten hesabım var',on:{click:()=>{pl.email='';plAuth('in')}}}):null);
+ if(!yeni)plOnayKod(email).catch(e=>{if(plLive(s.t)&&e.code!=='cok')yaz('plErr',e.message)})}
 // ---- şifremi unuttum: e-postaya 6 haneli kod gelir, kodla yeni şifre konur ----
 let plKod={at:0};
 const plMailOk=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
@@ -11509,7 +11533,7 @@ function plName(){const s=plScreen('Yolcu Adın');const inp=plH('input',{type:'t
 // ---- ilan tahtası: 5 rastgele yolcu ----
 async function plBoard(){const s=plScreen('Yolcu İlanları');
  s.b.append(plH('p',{cls:'sm',txt:'Han\'ın duvarına ilan asan yolcular:'}));const list=plH('div');s.b.append(list);plLoading(list);
- s.b.append(plH('div',{style:'margin-top:8px'},plH('button',{cls:'plBtn',txt:'Yenile',on:{click:plBoard}}),plH('button',{cls:'plBtn alt',txt:'Arkadaşlarım',on:{click:plFriends}}),plH('button',{cls:'plBtn alt',txt:'Profilim',on:{click:plMe}})));
+ s.b.append(plH('div',{style:'margin-top:8px'},plH('button',{cls:'plBtn',txt:'Yenile',on:{click:plBoard}}),plH('button',{cls:'plBtn alt',txt:'Arkadaşlarım',on:{click:plFriends}}),plH('button',{cls:'plBtn alt',txt:'Profilim',on:{click:plMe}},plYeni()?plH('b',{cls:'plUn',txt:'!'}):null)));
  try{const j=await plData('/rpc/random_players',{method:'POST',body:{n:5}});if(!plLive(s.t))return;list.textContent='';const a=(Array.isArray(j)?j:[]).map(plClean).filter(Boolean);
   if(!a.length)list.append(plH('p',{txt:'Şimdilik tahtada başka ilan yok. Biraz sonra tekrar bak.'}));
   for(const p of a)list.append(plCard(p,()=>plDetail(p,plBoard)))}catch(e){if(plLive(s.t)){list.textContent='';if(e.code==='login')return plFail(s,e);list.append(plH('div',{cls:'plErr',txt:e.message}),plH('button',{cls:'plBtn',txt:'Tekrar dene',on:{click:plBoard}}))}}}
@@ -11549,7 +11573,7 @@ async function plMe(){const s=plScreen('Profilim',plBoard);plLoading(s.b);
    plH('div',null,plH('button',{cls:'plBtn',txt:'Kodu kopyala',on:{click:async()=>{try{await navigator.clipboard.writeText(pl.code);msg.className='plOk';msg.textContent='Kopyalandı'}catch(e){msg.className='plOk';msg.textContent='Kodu elle seçip kopyalayabilirsin'}}}}),
     plH('button',{cls:'plBtn alt',txt:'Kodu yenile',on:{click:async()=>{try{const c=await plData('/rpc/regenerate_friend_code',{method:'POST',body:{}});pl.code=String(c);codeEl.textContent=fmt(pl.code);msg.className='plOk';msg.textContent='Yeni kod oluşturuldu; eskisi artık çalışmaz'}catch(e){msg.className='plErr';msg.textContent=e.message}}}})),msg,
    blBolum(),plH('h4',{txt:'Hesap'}),plH('p',{cls:'sm',txt:'E-posta: '+(pl.email||'-')}),
-   plH('div',null,plH('button',{cls:'plBtn alt',txt:'Çıkış yap',on:{click:async()=>{await plSignOut();plAuth('in')}}}),plH('button',{cls:'plBtn red',txt:'Hesabımı sil',on:{click:()=>plDelete(s)}})))}catch(e){plFail(s,e,plMe)}}
+   plH('div',null,plH('button',{cls:'plBtn alt',txt:'Çıkış yap',on:{click:async()=>{await plSignOut();plAuth('in')}}}),plH('button',{cls:'plBtn red',txt:'Hesabımı sil',on:{click:()=>plDelete(s)}})),plGizli(''));plGoruldu()}catch(e){plFail(s,e,plMe)}}
 // hesap silme: sunucudaki delete_my_account() profil, kod, arkadaşlık, şikayet, oturum ve giriş hesabını birlikte siler
 function plDelete(){const s=plScreen('Hesabı Sil',plMe),inp=plH('input',{type:'text',maxlength:'10',placeholder:'SİL',autocomplete:'off',autocapitalize:'characters',autocorrect:'off',spellcheck:'false','aria-label':'Onay için SİL yaz'}),err=plH('div'),go=plH('button',{cls:'plBtn red',txt:'Hesabımı kalıcı olarak sil',disabled:''});
  const okTxt=()=>/^s[iıİI]l$/i.test(inp.value.trim());inp.addEventListener('input',()=>{go.disabled=!okTxt()});
@@ -11576,6 +11600,16 @@ function plScrollFx(g){const t=hanT,ph=(t%4.5)/4.5;if(ph<.22){const k=ph/.22,a=M
 {const _s=hanShut;hanShut=function(){try{plClose()}catch(e){}_s.apply(this,arguments)}}
 {const tryBind=()=>{if(!hanCv||hanCv.__pl)return;hanCv.__pl=1;hanCv.addEventListener('pointerdown',e=>{if(hanDlg)return;const r=hanCv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*HW,y=(e.clientY-r.top)/r.height*HH;
   if(x>PL_SC.x&&x<PL_SC.x+PL_SC.w&&y>PL_SC.y&&y<PL_SC.y+PL_SC.h)plOpen()})};tryBind()}
+// ---------- v146: İlanlar'da bir kerelik ünlem. Oyuncu hesap ekranını (giriş, hesap açma veya Profilim) görünce bir daha yanmaz ----------
+const PL_GOR='savas_hesap_goruldu';let plGor=false;try{plGor=localStorage.getItem(PL_GOR)==='1'}catch(e){}
+function plYeni(){return!plGor}
+function plUnlem(){const b=$('hanPlN');if(b)b.textContent=plGor?'':'!'}
+function plGoruldu(){if(plGor)return;plGor=true;try{localStorage.setItem(PL_GOR,'1')}catch(e){}plUnlem()}
+function plUnlemCiz(g){if(plGor)return;const X=56,Y=41+(hanT%1.2<.6?0:1),px=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(X+x,Y+y,w,h)};   // parşömenin köşesindeki küçük işaret
+ px('#2a1606',1,0,7,11);px('#2a1606',0,1,9,9);px('#ffd84a',1,1,7,9);px('#fff0a0',1,1,7,1);px('#c89020',1,9,7,1);px('#8a1c12',4,2,2,4);px('#8a1c12',4,7,2,2)}
+{const _r=hanRoom;hanRoom=function(g){_r.apply(this,arguments);try{plUnlemCiz(g)}catch(e){}}}
+{const st=document.createElement('style');st.textContent='#han .hbar #hanPlBtn:has(#hanPlN:not(:empty)){padding-right:15px}#han .hbar #hanPlN{top:-3px;right:-8px;min-width:18px;height:18px;font:900 13px/18px system-ui;letter-spacing:0;text-shadow:none;box-shadow:0 0 0 1.5px #2a1606;animation:mbadge 1.3s ease-in-out infinite}.plBtn{position:relative}.plUn{position:absolute;top:-8px;right:-6px;background:#ffd84a;color:#2a1606;border:2px solid #2a1606;border-radius:7px;min-width:20px;font:900 12px/16px system-ui;text-align:center;text-shadow:none;animation:mbadge 1.3s ease-in-out infinite}';document.head.appendChild(st)}
+plUnlem();
 // ---------- v145: BULUTA KAYIT. Giriş yapan oyuncunun ilerlemesi hesabına da kaydedilir ----------
 // Kural 1: her kaydın sıra numarası (rev) var; sunucu, son kaydı görmemiş cihazın yazmasına izin vermez.
 // Kural 2: iki cihazda farklı ilerleme varsa oyuncuya sorulur. Kural 3: değiştirilen kayıt her zaman yedeklenir (sunucuda ve cihazda).
