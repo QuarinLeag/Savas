@@ -6506,7 +6506,7 @@ function colRead(v,num){col={};if(v&&typeof v==='object')for(const k in v){if(!I
 function renderKoleksiyon(){colSync();
  const ids=Object.keys(ITEMS),found=ids.filter(i=>col[i]).length;
  let h='<div class="head"><h2>Koleksiyon Defteri</h2><button class="small" data-k="close">Kapat</button></div>'
-  +'<p>Şimdiye kadar bulduğun eşyalar burada durur, kaç kez bulduğunu da yazarım. Henüz bulunmayanların yalnızca gölgesi vardır.</p>'
+  +'<p>Bulduğun eşyalar ve kaç kez bulduğun burada görünür. Henüz bulmadıkların gölge olarak durur.</p>'
   +'<p class="xnote">Toplam <b>'+found+' / '+ids.length+'</b> eşya</p>';
  for(let n=1;n<TIERS.length;n++){const list=ids.filter(i=>tierNo(i)===n);if(!list.length)continue;const have=list.filter(i=>col[i]).length;
   h+='<div class="ktier"><strong style="color:'+TIER_COL[n]+'">'+TIERS[n]+'</strong><span>'+have+' / '+list.length+'</span></div><div class="kgrid">';
@@ -10084,7 +10084,7 @@ function demRefresh(){const ids=demRoll();shop.s=ids;shop.b=ids.map(()=>false);s
 // reklam köprüsü: mağaza paketi window.OyunReklam.goster(cb) ile gerçek ödüllü reklamı bağlar (cb(true)=sonuna kadar izlendi).
 // Köprü yoksa (tarayıcı) 3 saniyelik deneme reklamı gösterilir.
 function adTest(cb){const el=document.createElement('div');el.id='adTest';let n=3;
- el.innerHTML='<div><b>TEST REKLAMI</b><span></span><small>Mağaza paketinde burada gerçek reklam çıkar</small></div>';document.body.appendChild(el);
+ el.innerHTML='<div><b>Reklam</b><span></span></div>';document.body.appendChild(el);
  const sp=el.querySelector('span'),tick=()=>{sp.textContent=n>0?String(n):'';if(n--<=0){el.remove();cb(true)}else setTimeout(tick,1000)};tick()}
 const adShow=cb=>{let done=false;const fin=ok=>{if(done)return;done=true;cb(!!ok)};
  try{if(window.OyunReklam&&typeof OyunReklam.goster==='function')OyunReklam.goster(fin);else adTest(fin)}catch(e){fin(false)}};
@@ -11364,6 +11364,8 @@ function hsTick(){try{hsDecode();const own=clips.h_ates,buf=own?own.buf:hsBuf.h_
  if(hsFire){hsFire.g.gain.setTargetAtTime(hsVol(),AC.currentTime,.15);return}
  const n=AC.createBufferSource(),g=AC.createGain(),s=own?0:.1;n.buffer=buf;n.loop=true;n.loopStart=s;n.loopEnd=own?buf.duration:16.1;g.gain.setValueAtTime(0,AC.currentTime);g.gain.setTargetAtTime(hsVol(),AC.currentTime,.4);n.connect(g);g.connect(master);n.start(0,s+Math.random()*(n.loopEnd-s));hsFire={n,g,buf}}catch(e){}}
 setInterval(hsTick,300);document.addEventListener('visibilitychange',()=>{if(document.hidden)hsStop(true)});addEventListener('pagehide',()=>hsStop(true));
+// v149: HESAPLAR GİZLİ. true yapılırsa giriş, oyuncu ilanları, arkadaşlar ve buluta kayıt geri gelir. false iken oyun hiçbir sunucuya istek atmaz.
+const HESAP_ACIK=false;
 // ---------- v127: OYUNCULAR. Han'daki ilan parşömeni: hesap, 5 rastgele yolcu, profil, arkadaş kodu ----------
 // Hesap isteğe bağlıdır; internet ya da hesap yoksa oyun eskisi gibi çalışır. Başka oyunculardan gelen bütün metinler textContent ile yazılır.
 const PL_AUTH='https://ep-curly-river-bhxn2qni.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth';
@@ -11371,10 +11373,11 @@ const PL_API='https://ep-curly-river-bhxn2qni.apirest.c-10.eu-central-1.aws.neon
 const PL_KEY='savas_hesap_v1',PL_SLOTS=['weapon','helm','armor','cape','boots','neck','wrist','ring'],PL_SLOTN={weapon:'Silah',helm:'Kask',armor:'Zırh',cape:'Pelerin',boots:'Ayakkabı',neck:'Kolye',wrist:'Bilezik',ring:'Yüzük'};
 let pl={email:'',uid:'',stok:'',jwt:'',jexp:0,prof:null,code:'',best:0,sig:'',last:0,tok:0,lastRun:null};
 try{const s=JSON.parse(localStorage.getItem(PL_KEY)||'null');if(s&&typeof s==='object'){pl.email=typeof s.email==='string'?s.email.slice(0,120):'';pl.uid=typeof s.uid==='string'?s.uid.slice(0,60):'';pl.stok=typeof s.stok==='string'?s.stok.slice(0,400):'';pl.best=Math.max(0,Math.min(1e5,Math.floor(Number(s.best)||0)))}}catch(e){}
-function plSaveLocal(){try{localStorage.setItem(PL_KEY,JSON.stringify({email:pl.email,uid:pl.uid,stok:pl.stok,best:pl.best}))}catch(e){}}
+if(!HESAP_ACIK)pl.email=pl.uid=pl.stok='';   // yalnızca bellekte; cihazdaki eski oturum bilgisi değişmez
+function plSaveLocal(){if(!HESAP_ACIK)return;try{localStorage.setItem(PL_KEY,JSON.stringify({email:pl.email,uid:pl.uid,stok:pl.stok,best:pl.best}))}catch(e){}}
 const plE=(m,code)=>{const e=new Error(m);e.pl=1;e.code=code||'';return e};
 // ---- ağ ----
-async function plReq(url,o){o=o||{};const c=new AbortController(),t=setTimeout(()=>c.abort(),o.ms||15000);
+async function plReq(url,o){if(!HESAP_ACIK)throw plE('Hesaplar kapalı','kapali');o=o||{};const c=new AbortController(),t=setTimeout(()=>c.abort(),o.ms||15000);
  try{return await fetch(url,Object.assign({},o,{signal:c.signal}))}catch(e){throw plE(e&&e.name==='AbortError'?'Bağlantı zaman aşımına uğradı':'İnternete bağlanılamadı','net')}finally{clearTimeout(t)}}
 const PL_AUTHMSG={USER_ALREADY_EXISTS:'Bu e-posta ile zaten bir hesap var',USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:'Bu e-posta ile zaten bir hesap var',INVALID_EMAIL_OR_PASSWORD:'E-posta ya da şifre yanlış',INVALID_PASSWORD:'Şifre yanlış',
  PASSWORD_TOO_SHORT:'Şifre en az 8 karakter olmalı',PASSWORD_TOO_LONG:'Şifre çok uzun',INVALID_EMAIL:'E-posta adresi geçersiz',EMAIL_NOT_VERIFIED:'E-posta adresi doğrulanmamış',USER_NOT_FOUND:'E-posta ya da şifre yanlış',INVALID_OTP:'Kod yanlış. E-postadaki son kodu yazdığından emin ol',OTP_EXPIRED:'Kodun süresi dolmuş, yeni kod iste',TOO_MANY_ATTEMPTS:'Çok fazla yanlış deneme oldu, yeni kod iste'};
@@ -11456,8 +11459,17 @@ function plFail(s,e,retry){if(!plLive(s.t))return;if(e&&e.code==='login'){pl.jwt
  s.b.textContent='';plAdd(s.b,plH('div',{cls:'plErr',txt:(e&&e.message)||'Bir şey ters gitti'}),retry?plH('button',{cls:'plBtn',txt:'Tekrar dene',on:{click:retry}}):null)}
 function plOpen(){plInit();plSound();$('plBox').classList.add('open');plStart()}
 function plSound(){try{playSound('m_tik',1)}catch(_){}}
-async function plStart(){if(!pl.email)return plAuth('in');const s=plScreen('Yolcu İlanları');plLoading(s.b);
+async function plStart(){if(!HESAP_ACIK)return plNotlar();if(!pl.email)return plAuth('in');const s=plScreen('Yolcu İlanları');plLoading(s.b);
  try{await plJwt();if(!plLive(s.t))return;if(!pl.prof||pl.prof.user_id!==pl.uid)await plLoadMine();if(!plLive(s.t))return;if(!pl.prof)return plName();plSync(false);plBoard()}catch(e){plFail(s,e,plStart)}}
+// ---- yolcuların astığı notlar (hesaplar kapalıyken): her gün 5 not, hepsi dönene kadar aynısı gelmez ----
+const HAN_NOT={"hanci": ["Duyuru", "Kaşıklar ödünç verilir, hediye edilmez. Geçen ay on iki kaşık yola çıktı, hiçbiri mektup bile yazmadı."], "sarhos": ["Kayıp", "Lavtamın üç telini kaybettim. Bulan geri getirirse adına şarkı yazarım. Getirmezse yine yazarım, ama o şarkıyı beğenmez."], "sovalye": ["Yol arkadaşı", "Kuzey yoluna çıkacağım. Az konuşan bir yol arkadaşı arıyorum. Çok konuşan da olur, ben dinlerim."], "avci": ["Not", "Dün gece ahırın arkasında iz gördüm. Dört ayaklı değildi. İki ayaklı da değildi. Kapıyı sürgüleyin."], "gizemli": ["Sana", "Bu notu okuyacağını biliyordum. Arkanı dönme. Şaka değil, yalnızca boynun tutulmasın."], "hirsiz": ["Bulundu", "Bir kese altın buldum. Sahibi kaç altın olduğunu söylesin, geri vereyim. İki altını yol parası saydım, onu düşün."], "buyucu": ["Ders", "Sihir dersi verilir. İlk ders sabırdır ve ücretlidir. İkinci derse şimdiye kadar kimse gelmedi."], "guresci": ["Meydan okuma", "Bilek güreşinde beni yenene bir tepsi börek! Üç haftadır böreği kendim yiyorum, artık biri yensin."], "rahip": ["Hatırlatma", "Gece yatmadan bir mum yakın. Karanlık için değil, yolda kalan biri pencereyi görsün diye."], "hekim": ["Önemli", "Ellerinizi yıkayın. Bu notu asalı üç gün oldu, sabun hâlâ aynı boyda. Fark ediyorum."], "korsan": ["Tayfa aranıyor", "Gemim yok ama tayfa arıyorum. Önce tayfayı kurarız, gemi arkadan gelir. Yüzme bilen öne geçer."], "falci": ["Fal bakılır", "Bugün gelenin falında yolculuk çıkıyor. Dün gelenin de çıkmıştı. Yarın gelenin de çıkacak."], "cuce": ["Uyarı", "Sol köşedeki masayı düzelttim. Ayağının altına kâğıt sıkıştıran her kimse, o kâğıt benim planımdı."], "gozcu": ["Rica", "Ormandan geçerken yüksek sesle şarkı söylemeyin. Ağaçlar aynı şarkıyı haftalarca mırıldanıyor."], "asker": ["Satılık", "Az kullanılmış miğfer. İçi temiz. Yandaki göçüğü sormayın, hikâyesi miğferden pahalı."], "haritaci": ["Aranıyor", "Bataklığın kuzeyine giden biri var mı? Haritamda orası boş duruyor. Geçici olarak oraya bir ördek çizdim."], "kutup": ["Rica", "Pencereyi açık bırakan ben değilim. Tamam, benim. Ama bu Han'da insan pişiyor."], "tuccar": ["Büyük fırsat", "Uçan halı satılıktır! Şimdilik uçmuyor, o yüzden yarı fiyatına. Uçmaya başlarsa fiyat değişir dostum."], "cadi": ["Kayıp kurbağa", "Yeşil, orta boy, adı Şükrü. Kimsenin eski hâli değil, düpedüz kurbağa. Görürseniz öpmeyin tatlım."], "casus": ["Not", "Bu notu ben asmadım. Okuduktan sonra okumamış gibi yapın."], "soylu": ["Saygıyla duyurulur", "Akşam yemeğinde peçete kullanmak isteyenlere katlamayı öğretebilirim. Ücret istemem; yalnızca dik oturunuz."], "karasovalye": ["Not", "Zırhım siyah çünkü boyası öyleydi. Bir daha soran olmasın."], "asci": ["Tadımcı aranıyor", "Yeni çorbam için cesur bir tadımcı arıyorum. Son tadımcı çok beğendi. Ertesi gün konuşabildi, hiç merak etmeyin."], "ejder": ["Bilgi aranıyor", "Gökte büyük kanat gören bana söylesin. Kaz görenler gelmesin. Bu hafta dört kaz ihbarı aldım."], "ulak": ["Sahibi aranıyor", "Üstünde yalnızca \"Ona\" yazan bir mektup var. Üç şehir dolaştırdım. \"O\" sensen lütfen bul beni, çantam doldu."], "cirak": ["Özür", "Merdivenlerin mavi olması geçicidir. Sanırım. Kitapta \"bir süre\" yazıyor ama kaç gün olduğu yazmıyor."], "okcu": ["Yarışma", "Akşam avluda elma vurma yarışması var! Kendi elmanı getir. Kafasına koyacak gönüllü aramıyoruz, Hancı yasakladı."], "demirci": ["Duyuru", "Kılıcınızla odun kesmeyin. Kestiyseniz bana getirirken \"kendiliğinden oldu\" demeyin. Kılıç yalan söylemez."], "asilzade": ["Soru", "Yumurta kaç dakika haşlanır? Bir arkadaşım soruyor. Arkadaşımın mutfağı biraz dumanlı da."], "col": ["Not", "Kuyunun yanına bir testi bıraktım. Susayan içsin, son içen doldursun. Çölde yasa budur, burada da olsun."], "hokkabaz": ["Kayıp", "Bir kırmızı top, bir mavi top ve Hancı'nın bir yumurtası kayboldu. İlk ikisi benim. Üçüncüsünü konuşmayalım."], "balikci": ["Kayıtlara geçsin", "Tuttuğum balık bu kâğıttan büyüktü. Kâğıdı daha büyük alacaktım ama inanmazsınız diye almadım."], "saman": ["Davul dersi", "Dolunayda tepede buluşalım. Davulu olmayan tencere getirsin. Ruhlar sese bakar, kaba değil."], "madenci": ["Bulundu", "Sol eldiven buldum. Sağı bende yok. Tek elini üşüten biri varsa gelsin, birlikte ararız."]};
+function plNotBugun(d){d=d||new Date();const ids=Object.keys(HAN_NOT),N=ids.length,gun=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5),out=[];
+ // iki sabit yarı ayrı ayrı karılır: turun sonu ile yeni turun başı hiç çakışmaz
+ const kar=c=>{const r=hanRng(hanSeed('not'+c)),k=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};return[...k(ids.filter((_,i)=>i%2)),...k(ids.filter((_,i)=>!(i%2)))]};
+ for(let i=gun*5;i<gun*5+5;i++)out.push(kar(Math.floor(i/N))[i%N]);return out}
+function plNotlar(){const s=plScreen('Yolcu İlanları');s.b.append(plH('p',{cls:'sm',txt:'Handan geçenler buraya not bırakır. Her gün yenileri asılır.'}));
+ for(const id of plNotBugun()){const n=HAN_NOT[id],src=ART.img['hp_'+id];s.b.append(plH('div',{cls:'plNot'},src?plH('img',{src,alt:''}):null,plH('div',null,plH('b',{txt:n[0]}),plH('p',{txt:n[1]}),plH('i',{txt:HAN_NPC[id].ad}))))}s.b.append(plGizli(''))}
+{const st=document.createElement('style');st.textContent='.plNot{display:flex;gap:11px;align-items:flex-start;padding:10px 11px;margin:0 0 10px;background:#f2e6c0;border:2px solid #8a6a3a;border-radius:7px;box-shadow:0 2px 0 #00000033}.plNot img{width:56px;height:56px;flex:none;image-rendering:pixelated}.plNot>div{flex:1;min-width:0}.plNot b{display:block;font-size:15px;color:#3a1c08}#plBody .plNot p{margin:3px 0 5px;color:#3a2814;opacity:1;font-size:14px;line-height:1.42}.plNot i{display:block;text-align:right;font-size:12.5px;color:#6a3a14}';document.head.appendChild(st)}
 // ---- giriş / kayıt ----
 // gizlilik politikası ayrı sayfada (mağaza da bu adresi ister)
 const PL_GIZ='https://quarinleag.github.io/Savas/gizlilik.html';
@@ -11601,7 +11613,7 @@ function plScrollFx(g){const t=hanT,ph=(t%4.5)/4.5;if(ph<.22){const k=ph/.22,a=M
 {const tryBind=()=>{if(!hanCv||hanCv.__pl)return;hanCv.__pl=1;hanCv.addEventListener('pointerdown',e=>{if(hanDlg)return;const r=hanCv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*HW,y=(e.clientY-r.top)/r.height*HH;
   if(x>PL_SC.x&&x<PL_SC.x+PL_SC.w&&y>PL_SC.y&&y<PL_SC.y+PL_SC.h)plOpen()})};tryBind()}
 // ---------- v146: İlanlar'da bir kerelik ünlem. Oyuncu hesap ekranını (giriş, hesap açma veya Profilim) görünce bir daha yanmaz ----------
-const PL_GOR='savas_hesap_goruldu';let plGor=false;try{plGor=localStorage.getItem(PL_GOR)==='1'}catch(e){}
+const PL_GOR='savas_hesap_goruldu';let plGor=!HESAP_ACIK;try{if(!plGor)plGor=localStorage.getItem(PL_GOR)==='1'}catch(e){}
 function plYeni(){return!plGor}
 function plUnlem(){const b=$('hanPlN');if(b)b.textContent=plGor?'':'!'}
 function plGoruldu(){if(plGor)return;plGor=true;try{localStorage.setItem(PL_GOR,'1')}catch(e){}plUnlem()}
@@ -12190,7 +12202,7 @@ $('result').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if
 function renderMap(){const id=weeklyId(),b=BOSSES[id],done=weekPeek?0:weekClears[weekNo()]||0;
  let h='<div class="head"><h2>🌀 Işınlanma</h2><button class="small" data-m="close">Kapat</button></div>'
   +'<button class="wide" data-m="notes">📖 Yaratık Notları</button>'
-  +'<div class="place week"><div class="head"><strong>'+b.icon+' '+b.name+'</strong><span class="tag">'+ELEMENTS[b.el]+'</span></div><p><span class="tag'+(level<WEEKLY_REC?' warn':'')+'">'+(level<WEEKLY_REC?'⚠️ ':'')+'Önerilen seviye '+WEEKLY_REC+'</span></p><p><b>Haftalık özel boss</b>'+(weekPeek?' · ÖNİZLEME (gelecek hafta)':' · '+weekLeft()+' sonra değişir')+'</p><p>Tek ve güçlü bir rakip. Haftanın ilk zaferi '+WEEKLY_XP+' EXP, sonrakiler '+WEEKLY_REPEAT_XP+' EXP. Deneme sayısı sınırsız.'+(done?' Bu hafta '+done+' kez devirdin.':'')+'</p><button class="go" data-m="go" data-id="weekly">Işınlan</button></div>';
+  +'<div class="place week"><div class="head"><strong>'+b.icon+' '+b.name+'</strong><span class="tag">'+ELEMENTS[b.el]+'</span></div><p><span class="tag'+(level<WEEKLY_REC?' warn':'')+'">'+(level<WEEKLY_REC?'⚠️ ':'')+'Önerilen seviye '+WEEKLY_REC+'</span></p><p><b>Haftalık özel boss</b>'+(weekPeek?' · gelecek hafta':' · '+weekLeft()+' sonra değişir')+'</p><p>Tek ve güçlü bir rakip. Haftanın ilk zaferi '+WEEKLY_XP+' EXP, sonrakiler '+WEEKLY_REPEAT_XP+' EXP. Deneme sayısı sınırsız.'+(done?' Bu hafta '+done+' kez devirdin.':'')+'</p><button class="go" data-m="go" data-id="weekly">Işınlan</button></div>';
  for(const rid in REGIONS){const R=REGIONS[rid],low=level<R.rec;
   h+='<div class="place"><div class="head"><strong>'+R.icon+' '+R.name+'</strong><span class="tag'+(low?' warn':'')+'">'+(low?'⚠️ ':'')+'Önerilen seviye '+R.rec+'</span></div><p>'+R.desc+' Hasar türleri: '+R.res.map(k=>ELEMENTS[k]).join(', ')+'.</p><p>'+KILLS_NEEDED+' yaratık, sonra '+BOSSES[R.boss].name+' · toplam '+Math.round((R.xp*KILLS_NEEDED+R.bossXp)*(1+bonus('xp')))+' EXP'+(clears[rid]?' · '+clears[rid]+' kez tamamlandı':'')+'</p><button class="go" data-m="go" data-id="'+rid+'">Işınlan</button></div>'}
  $('map').innerHTML=pixUI(h)}
@@ -12204,7 +12216,7 @@ function adviceTips(id){const rec=recOf(id),gap=rec-level,tips=[];
  if(points()>0)tips.push('Harcanmamış <b>'+points()+' yetenek puanın</b> var.');
  const els=id==='weekly'?[BOSSES[weeklyId()].el]:REGIONS[id].res;
  tips.push('Buradaki hasar türleri ve direncin: '+els.map(k=>ELEMENTS[k]+' %'+Math.min(75,stat('res_'+k))).join(', ')+'. Direnç veren eşyalar yardımcı olur.');
- tips.push('Kaybetsen de kazandığın EXP sende kalır.');
+ tips.push('Yenilirsen bu girişte kazandığın EXP ve eşyalar kaybolur.');
  return tips}
 function showAdvice(id){const rec=recOf(id),gap=rec-level;adviceId=id;
  const title=gap>=5?'Burası senin için çok tehlikeli':gap>=3?'Burada çok zorlanırsın':'Burada zorlanabilirsin';
@@ -12216,28 +12228,21 @@ $('advice').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
 $('map').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;if(m==='close')closeAll();if(m==='notes')open_('notes');if(m==='go')tryRun(b.dataset.id);if(m==='peek'){weekPeek=weekPeek?0:1;renderMap();$('map').scrollTop=0}});
 
 // ---------- ses ekranı ----------
-function soundState(key){if(off[key])return'Kapalı';if(raw[key])return'Dosyan: '+esc(raw[key].name);
- if(key[0]!=='w')return'Hazır deneme sesi';
- if(key!=='w_pasli'&&(clips.w_pasli||raw.w_pasli))return'Kılıç dosyan, farklı hızda'+(key==='w_ejder'&&fireOn?' + alev':'');
- return'Hazır hafif savurma sesi'+(key==='w_ejder'&&fireOn?' + alev':'')}
+const sesOzel=()=>!fireOn||Object.values(off).some(Boolean)||Object.keys(raw).length>0;   // eski sürümde tek tek değiştirilmiş ses var mı
 function renderSounds(){const el=$('sounds');if(!el.classList.contains('open'))return;const top=el.scrollTop;
- let h='<div class="head"><h2>Sesler</h2><button class="small" data-s="close">Kapat</button></div><p>▶ dinle · '+uiImg('klasor')+' kendi WAV/MP3 dosyanı koy · ✕ dosyayı kaldır · '+uiImg('hoparlor')+' o sesi aç veya kapat</p><button class="wide" data-s="mute">'+(muted?uiImg('sessiz')+' Bütün sesler kapalı. Aç':uiImg('hoparlor')+' Bütün sesleri kapat')+'</button>';
- for(const[title,vk,list]of SOUND_GROUPS){h+='<h3>'+title+'</h3>';
-  if(vk)h+='<label class="vol">'+(vk==='wVol'?'Silah ses düzeyi':'Yetenek ve eşya ses düzeyi')+'<input type="range" data-v="'+vk+'" min="0" max="1" step="0.05" value="'+(vk==='wVol'?wVol:sVol)+'"></label>';
-  for(const[key,name]of list){h+='<div class="srow"><div>'+soundName(key,name)+'<small>'+soundState(key)+'</small></div><button data-s="play" data-k="'+key+'" aria-label="Dinle">▶</button><label aria-label="Dosya seç">'+uiImg('klasor')+'<input type="file" data-f="'+key+'" accept="audio/*,.wav,.mp3,.ogg"></label>'
-   +(raw[key]?'<button data-s="drop" data-k="'+key+'" aria-label="Dosyayı kaldır">✕</button>':'<button data-s="off" data-k="'+key+'" aria-label="Aç veya kapat">'+uiImg(off[key]?'sessiz':'hoparlor')+'</button>')+'</div>'}
-  if(title==='Silah sesleri')h+='<button class="wide" data-s="fire">Ejderha Dişi alev katmanı: '+(fireOn?'açık':'kapalı')+'</button>'}
- el.innerHTML=h+(soundNote?'<p style="margin-top:8px">'+esc(soundNote)+'</p>':'');el.scrollTop=top}
+ const sat=(ad,vk,deger,ornek)=>'<div class="sesKart"><div class="sesUst"><h3>'+ad+'</h3><b data-o="'+vk+'">'+Math.round(deger*100)+'</b><button data-s="play" data-k="'+ornek+'" aria-label="'+ad+': örnek dinle">▶</button></div><input type="range" data-v="'+vk+'" min="0" max="1" step="0.05" value="'+deger+'" aria-label="'+ad+' ses düzeyi"></div>';
+ el.innerHTML='<div class="head"><h2>Sesler</h2><button class="small" data-s="close">Kapat</button></div><button class="wide" data-s="mute">'+(muted?uiImg('sessiz')+' Sesler kapalı':uiImg('hoparlor')+' Sesler açık')+'</button>'
+  +sat('Silahlar','wVol',wVol,equip.weapon&&SYNTH['w_'+equip.weapon]?'w_'+equip.weapon:'w_pasli')+sat('Yetenekler ve ortam','sVol',sVol,'s_mizrak')
+  +(sesOzel()?'<button class="wide" data-s="reset">Varsayılan seslere dön</button>':'')+(soundNote?'<p style="margin-top:10px;text-align:center">'+esc(soundNote)+'</p>':'');el.scrollTop=top}
+{const st=document.createElement('style');st.textContent='.sesKart{margin:14px 0 0;padding:12px 14px 14px;border:2px solid #6a4a26;background:#0000002e}.sesUst{display:flex;align-items:center;gap:12px}#sounds .sesUst h3{flex:1;margin:0;border:0;padding:0;font-size:15px}.sesUst b{font-size:15px;color:#f0d890;min-width:30px;text-align:right}#sounds .sesUst button{width:46px;height:42px;padding:0}.sesKart input{width:100%;height:32px;margin-top:6px;accent-color:#e0a83c}';document.head.appendChild(st)}
 $('sounds').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;unlockAudio();const{s:a,k}=b.dataset;soundNote='';
  if(a==='close'){closeAll();return}
  if(a==='mute')muted=!muted;
- if(a==='fire')fireOn=!fireOn;
- if(a==='off')off[k]=!off[k];
- if(a==='drop')dropClip(k);
- if(a==='play'&&!playSound(k,lvl[k.slice(2)]||1))soundNote=muted?'Bütün sesler kapalı.':off[k]?'Bu ses kapalı.':'Bu satır şu an sessiz. Dosya seçebilirsin.';
+ if(a==='reset'){fireOn=true;for(const q in off)delete off[q];for(const q of Object.keys(raw))dropClip(q)}
+ if(a==='play'&&!playSound(k,lvl[k.slice(2)]||1))soundNote=muted?'Sesler kapalı.':'Ses düzeyi sıfırda.';
  writeSave();renderSounds()});
-$('sounds').addEventListener('change',e=>{const k=e.target.dataset.f;if(k&&e.target.files[0])loadClip(k,e.target.files[0])});
-$('sounds').addEventListener('input',e=>{const v=e.target.dataset.v;if(v==='wVol')wVol=+e.target.value;if(v==='sVol')sVol=+e.target.value});
+$('sounds').addEventListener('change',e=>{if(e.target.dataset.v)writeSave()});
+$('sounds').addEventListener('input',e=>{const v=e.target.dataset.v;if(v==='wVol')wVol=+e.target.value;if(v==='sVol')sVol=+e.target.value;if(v){const o=$('sounds').querySelector('[data-o="'+v+'"]');if(o)o.textContent=Math.round(+e.target.value*100)}});
 
 $('muteBtn').onclick=()=>open_('sounds');$('cSound').onclick=()=>open_('sounds');
 $('cTree').onclick=()=>open_('tree');$('cBag').onclick=()=>open_('bag');
@@ -12268,15 +12273,15 @@ if(guardRefund&&!migrated&&!treeRenewed)showNote('<b>Kemik Kalkan artık herkest
  if(newPack12)news.push('<b>İlk Mitik zırh takımları!</b><br>Batık Kaptan ve Fırtına Habercisi: zırh, miğfer ve pelerinleri çantanda.');
  if(newPack11)news.push('<b>İki yeni zırh takımı daha!</b><br>Taş Keşiş ve Veba Hekimi: zırh, başlık ve pelerinleri çantanda.');
  if(newPack10)news.push('<b>İlk yeni zırh takımları!</b><br>Usta Demirci ve Donmuş Nöbetçi: zırh, kask ve pelerinleri çantanda.');
- if(newPack1||newPack2)news.push('<b>'+(newPack1&&newPack2?20:10)+' yeni Efsanevi silah!</b><br>Denemen için her birinden bir tane çantana koyuldu. Her birinin kendi görünüşü ve gücü var.');
- if(newPack3)news.push('<b>12 yeni silah daha!</b><br>Seçkin, Nadir ve Destansı kademelerinden. Denemen için her birinden bir tane çantana koyuldu.');
+ if(newPack1||newPack2)news.push('<b>'+(newPack1&&newPack2?20:10)+' yeni Efsanevi silah!</b><br>Her birinden bir tane çantanda. Her birinin kendi görünüşü ve gücü var.');
+ if(newPack3)news.push('<b>12 yeni silah daha!</b><br>Seçkin, Nadir ve Destansı kademelerinden. Her birinden bir tane çantanda.');
  if(newPack9)news.push('<b>Son iki İlksel silah!</b><br>Dünya Ekseni (mızrak) ve Adı Olmayan (hançer) çantanda.');
  if(newPack8)news.push('<b>İlk İlksel silahlar!</b><br>Son Kral (kılıç) ve Göğün Gözü (tırpan) çantanda.');
- if(newPack7)news.push('<b>Yeni Kadim ve İlksel görünümü!</b><br>İlksel görünümü denemen için İlk Adım ayakkabısı çantanda.');
+ if(newPack7)news.push('<b>Yeni Kadim ve İlksel görünümü!</b><br>İlk Adım ayakkabısı çantanda.');
  if(newPack6)news.push('<b>İlk yeni Kadim silahlar!</b><br>Kılıç, mızrak, balta ve tırpandan birer Kadim silah çantanda.');
- if(newPack5)news.push('<b>Altı Mitik silah daha!</b><br>Üç tırpan ve üç hançer çantanda. Denemen için her birinden bir tane koyuldu.');
+ if(newPack5)news.push('<b>Altı Mitik silah daha!</b><br>Üç tırpan ve üç hançer çantanda.');
  if(newPack4)news.push('<b>İlk Mitik silahlar!</b><br>Altı yeni silah çantanda. Her birinin hem bir gücü hem de kendiliğinden işleyen bir özelliği var.');
- if(newKinds)news.push('<b>Üç yeni silah türü!</b><br>Denemen için çantana birer tane Oduncu Baltası, Çiftçi Tırpanı ve Yolcu Hançeri koyuldu.');
+ if(newKinds)news.push('<b>Üç yeni silah türü!</b><br>Oduncu Baltası, Çiftçi Tırpanı ve Yolcu Hançeri çantanda.');
  if(outfitSplit&&!migrated)news.push('<b>Kask ve Pelerin geldi!</b><br>Sahip olduğun her zırhın kaskı ve pelerini de çantanda. Görünüşün aynı; zırhın gücü artık üç parçaya paylaşıldı.');
  if(tierRefund&&!migrated&&!treeRenewed)news.push('<b>Yetenek kademeleri artık daha geç açılıyor.</b><br>Henüz açılmayan kademelere harcadığın '+tierRefund+' puan geri verildi.');
  if(news.length){const el=$('note');if(el.classList.contains('open')){const c=el.querySelector('.card'),d=document.createElement('div');d.innerHTML='<br>'+news.join('<br><br>')+'<br>';c.insertBefore(d,c.querySelector('button'))}else showNote(news.join('<br><br>'))}}
